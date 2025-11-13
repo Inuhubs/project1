@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anime Recommendation Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-dark': '#1f2937',
+                        'secondary-dark': '#374151',
+                        'accent-color': '#f87171',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        .star-rating {
+            /* FIX: Use flex to ensure horizontal alignment and controlled spacing */
+            display: flex; 
+            align-items: center;
+            /* FIX: Reduce line height to prevent excessive vertical spacing/overflow */
+            line-height: 1; 
+        }
+        .star-rating span {
+            font-size: 1.5rem;
+            color: #f87171; /* accent-color */
+            /* Remove default spacing that might cause overflow */
+            margin: 0;
+            padding: 0;
+        }
+        /* Specific fix for the complex half-star structure to ensure it has the correct dimensions */
+        .star-rating span.relative {
+            width: 1.5rem;
+            height: 1.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen p-4 sm:p-8 font-sans">
+
+    <div id="app" class="max-w-4xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl sm:text-5xl font-extrabold text-accent-color tracking-tight mb-2">
+                Anime Recommendation Hub
+            </h1>
+            <p class="text-gray-400">Discover your next favorite anime series!</p>
+        </header>
+
+        <!-- Search and Filter Controls -->
+        <div class="bg-secondary-dark p-6 rounded-xl shadow-lg mb-8">
+            <h2 class="text-2xl font-bold mb-4 text-accent-color">Filters</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                
+                <!-- Search Input -->
+                <div>
+                    <label for="search" class="block text-sm font-medium text-gray-300 mb-1">Search Title</label>
+                    <input type="text" id="search" placeholder="Search by name..."
+                        class="w-full p-3 bg-primary-dark border border-gray-600 rounded-lg focus:ring-accent-color focus:border-accent-color text-gray-200"
+                        oninput="updateRecommendations()">
+                </div>
+
+                <!-- Genre Select -->
+                <div>
+                    <label for="genre-filter" class="block text-sm font-medium text-gray-300 mb-1">Filter by Genre</label>
+                    <select id="genre-filter"
+                        class="w-full p-3 bg-primary-dark border border-gray-600 rounded-lg focus:ring-accent-color focus:border-accent-color text-gray-200 appearance-none custom-select"
+                        onchange="updateRecommendations()">
+                        <option value="All">All Genres</option>
+                        <!-- Options filled by JavaScript -->
+                    </select>
+                </div>
+
+                <!-- Rating Slider -->
+                <div>
+                    <label for="rating-filter" class="block text-sm font-medium text-gray-300 mb-1">Minimum Rating: <span id="rating-value">8.0</span>+</label>
+                    <input type="range" id="rating-filter" min="5.0" max="10.0" step="0.1" value="8.0"
+                        class="w-full h-2 bg-primary-dark rounded-lg appearance-none cursor-pointer range-lg accent-accent-color"
+                        oninput="document.getElementById('rating-value').textContent = this.value; updateRecommendations()">
+                </div>
+            </div>
+        </div>
+
+        <!-- Recommendation List -->
+        <div id="recommendations-list" class="space-y-6">
+            <!-- Anime Cards will be inserted here -->
+        </div>
+
+        <!-- No Results Message -->
+        <div id="no-results" class="hidden text-center p-10 bg-secondary-dark rounded-xl mt-8">
+            <p class="text-xl text-gray-400">No anime found matching your criteria. Try adjusting the filters!</p>
+        </div>
+    </div>
+
+    <script>
+        // --- MANDATORY FIX: ANIME_DATA is moved to the top of the script block
+        // to ensure it is defined before any code attempts to access it (Fixes ReferenceError).
+        
+        // Extensive list of anime data (Title, Genre, Description, Rating)
+        const ANIME_DATA = [
+            {
+                title: "Attack on Titan (Shingeki no Kyojin)",
+                genre: "Action",
+                rating: 9.1,
+                description: "Humanity fights for survival against man-eating Titans.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Death Note",
+                genre: "Mystery",
+                rating: 8.7,
+                description: "A high school student finds a supernatural notebook that allows him to kill anyone whose name he writes in it.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Fullmetal Alchemist: Brotherhood",
+                genre: "Adventure",
+                rating: 9.2,
+                description: "Two brothers search for the Philosopher's Stone to restore their bodies after a failed attempt to bring their mother back to life.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Spirited Away",
+                genre: "Fantasy",
+                rating: 8.3,
+                description: "A young girl wanders into a world of spirits and must work at a bathhouse to save her parents.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "One Punch Man",
+                genre: "Action",
+                rating: 8.6,
+                description: "A superhero who can defeat any enemy with a single punch becomes bored with his immense power.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Demon Slayer: Kimetsu no Yaiba",
+                genre: "Action",
+                rating: 8.5,
+                description: "A boy vows to turn his sister, turned into a demon, back into a human and to avenge his family's death.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Jujutsu Kaisen",
+                genre: "Supernatural",
+                rating: 8.7,
+                description: "A high school student swallows a cursed object and becomes host to a powerful Curse, entering the world of Jujutsu Sorcerers.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Your Name (Kimi no Na wa.)",
+                genre: "Romance",
+                rating: 8.9,
+                description: "Two teenagers who are complete strangers find themselves magically and intermittently swapping bodies.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "My Hero Academia",
+                genre: "Action",
+                rating: 7.9,
+                description: "In a world where almost everyone has superpowers, a boy without them inherits the power of the world's greatest hero.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Hunter x Hunter (2011)",
+                genre: "Adventure",
+                rating: 9.0,
+                description: "A young boy sets out on a journey to find his father, a famous Hunter.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Cowboy Bebop",
+                genre: "Sci-Fi",
+                rating: 8.7,
+                description: "The misadventures of a bounty hunter crew traveling the solar system in the year 2071.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Violet Evergarden",
+                genre: "Drama",
+                rating: 8.6,
+                description: "A former child soldier searches for the meaning of 'I love you' while working as an Auto Memory Doll.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Code Geass: Lelouch of the Rebellion",
+                genre: "Mecha",
+                rating: 8.7,
+                description: "A exiled prince obtains a mysterious power known as Geass and leads a rebellion against the Holy Britannian Empire.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Haikyu!!",
+                genre: "Sports",
+                rating: 8.7,
+                description: "A short but determined boy strives to become a great volleyball player.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Steins;Gate",
+                genre: "Sci-Fi",
+                rating: 9.0,
+                description: "A group of friends invents a microwave that can send text messages into the past, leading to unforeseen consequences.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "A Silent Voice",
+                genre: "Drama",
+                rating: 8.9,
+                description: "A former bully attempts to make amends with the deaf girl he tormented in elementary school.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Mushishi",
+                genre: "Supernatural",
+                rating: 8.7,
+                description: "Ginko, a Mushi-master, travels to research and find solutions for problems caused by supernatural creatures called Mushi.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Erased (Boku Dake ga Inai Machi)",
+                genre: "Mystery",
+                rating: 8.3,
+                description: "A young man finds himself sent back in time to solve a series of murders and save a classmate.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Mob Psycho 100",
+                genre: "Action",
+                rating: 8.5,
+                description: "A psychic middle school boy who represses his emotions is trying to live a normal life while dealing with supernatural entities.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Vinland Saga",
+                genre: "Adventure",
+                rating: 8.8,
+                description: "A young Viking warrior seeks revenge for his father's death.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Samurai Champloo",
+                genre: "Adventure",
+                rating: 8.5,
+                description: "Two wandering swordsmen and a young woman search for a samurai who smells of sunflowers.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Re:Zero - Starting Life in Another World",
+                genre: "Fantasy",
+                rating: 8.1,
+                description: "A hikikomori is transported to another world and gains the power to return from the dead.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Parasyte: The Maxim",
+                genre: "Sci-Fi",
+                rating: 8.4,
+                description: "A high school student's right hand becomes infected by an alien parasite, and they must learn to coexist.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            },
+            {
+                title: "Welcome to the N.H.K.",
+                genre: "Drama",
+                rating: 8.1,
+                description: "A college dropout who lives as a hikikomori is forced to confront his social anxieties.",
+                image: "https://placehold.co/300x450/475569/ffffff?text=Anime+Cover" // Image URL simplified for reliability
+            }
+        ];
+
+        // Derived data (must come AFTER ANIME_DATA definition)
+        const genres = Array.from(new Set(ANIME_DATA.map(a => a.genre))).sort();
+        const recommendationsList = document.getElementById('recommendations-list');
+        const noResultsMessage = document.getElementById('no-results');
+
+        // --- Helper Functions ---
+
+        /**
+         * Generates the HTML for the star rating based on the score.
+         * @param {number} rating - The anime's rating (out of 10).
+         * @returns {string} HTML string for stars.
+         */
+        function getStarRating(rating) {
+            const normalizedRating = rating / 2; // Normalize to 5-star scale
+            const fullStars = Math.floor(normalizedRating);
+            const halfStar = normalizedRating % 1 >= 0.25 && normalizedRating % 1 <= 0.75;
+            const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+
+            let stars = '';
+            // Full stars
+            for (let i = 0; i < fullStars; i++) {
+                stars += '<span class="text-accent-color">★</span>';
+            }
+            // Half star
+            if (halfStar) {
+                // The outer span is relative and acts as a container for the half-star symbol
+                stars += '<span class="text-accent-color relative inline-block overflow-hidden"><span class="block w-1/2 overflow-hidden">★</span></span>';
+            }
+            // Empty stars (faded)
+            for (let i = 0; i < emptyStars; i++) {
+                stars += '<span class="text-gray-600">★</span>';
+            }
+            return `<div class="star-rating inline-block">${stars}</div>`;
+        }
+
+        /**
+         * Creates an HTML card element for a single anime recommendation.
+         * @param {object} anime - The anime data object.
+         * @returns {string} The HTML string for the anime card.
+         */
+        function createAnimeCard(anime) {
+            const ratingColor = anime.rating >= 8.5 ? 'text-green-400' : 'text-yellow-400';
+            const starHTML = getStarRating(anime.rating);
+
+            return `
+                <div class="anime-card bg-secondary-dark rounded-xl overflow-hidden shadow-2xl transition-all duration-300 hover:shadow-accent-color/30 hover:-translate-y-1">
+                    <div class="md:flex">
+                        <!-- Image placeholder - kept minimal to ensure single file compliance -->
+                        <div class="md:flex-shrink-0">
+                            <img src="${anime.image}" alt="${anime.title} cover" class="w-full h-48 md:h-full md:w-36 object-cover object-center" 
+                                onerror="this.onerror=null; this.src='https://placehold.co/300x450/475569/ffffff?text=Image+Unavailable';">
+                        </div>
+                        
+                        <div class="p-5 flex-1">
+                            <div class="uppercase tracking-wider text-sm font-semibold text-accent-color">${anime.genre}</div>
+                            <h3 class="mt-1 text-2xl font-bold text-gray-100">${anime.title}</h3>
+                            <p class="mt-2 text-gray-300 text-base">${anime.description}</p>
+                            
+                            <div class="mt-4 flex items-center justify-between">
+                                <div class="flex items-center space-x-2">
+                                    <span class="text-xl font-bold ${ratingColor}">${anime.rating.toFixed(1)}</span>
+                                    ${starHTML}
+                                </div>
+                                <span class="bg-accent-color text-primary-dark text-xs font-semibold px-3 py-1 rounded-full">
+                                    Top Rated
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+
+        /**
+         * Filters the anime data based on current UI inputs and renders the results.
+         */
+        function updateRecommendations() {
+            const searchTerm = document.getElementById('search').value.toLowerCase();
+            const genreFilter = document.getElementById('genre-filter').value;
+            const ratingFilter = parseFloat(document.getElementById('rating-filter').value);
+
+            let filteredAnime = ANIME_DATA.filter(anime => {
+                // 1. Search Filter (Title)
+                const matchesSearch = anime.title.toLowerCase().includes(searchTerm);
+
+                // 2. Genre Filter
+                const matchesGenre = genreFilter === 'All' || anime.genre === genreFilter;
+
+                // 3. Rating Filter (Minimum Score)
+                const matchesRating = anime.rating >= ratingFilter;
+
+                return matchesSearch && matchesGenre && matchesRating;
+            });
+            
+            // Sort by rating descending
+            filteredAnime.sort((a, b) => b.rating - a.rating);
+
+            // Render Results
+            recommendationsList.innerHTML = filteredAnime.map(createAnimeCard).join('');
+
+            // Show/Hide No Results Message
+            if (filteredAnime.length === 0) {
+                noResultsMessage.classList.remove('hidden');
+            } else {
+                noResultsMessage.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Initializes the application.
+         */
+        function initializeApp() {
+            // Populate the Genre filter dropdown
+            const genreFilterSelect = document.getElementById('genre-filter');
+            genres.forEach(genre => {
+                const option = document.createElement('option');
+                option.value = genre;
+                option.textContent = genre;
+                genreFilterSelect.appendChild(option);
+            });
+
+            // Initial render
+            updateRecommendations();
+        }
+
+        // Initialize the app when the window loads
+        window.onload = initializeApp;
+    </script>
+</body>
+</html>
